@@ -8,7 +8,9 @@ import system.service.UserService;
 public class UserController {
     private static final UserController INSTANCE = new UserController();
     private UserController() {}
-    public static UserController getInstance() { return INSTANCE; }
+    public static UserController getInstance() {
+        return INSTANCE;
+    }
 
     private final UserService userService = UserService.getInstance();
 

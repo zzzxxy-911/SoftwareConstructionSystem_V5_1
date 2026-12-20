@@ -24,7 +24,9 @@ public class LogAspect {
 
         try {
             Method method = findMethod(target.getClass(), methodName, args);
-            if (method == null) throw new RuntimeException("找不到方法：" + methodName);
+            if (method == null){
+                throw new RuntimeException("找不到方法：" + methodName);
+            }
 
             annotation = method.getAnnotation(OperationLog.class);
             if (annotation == null) {
@@ -44,7 +46,9 @@ public class LogAspect {
                 // V4.3 核心改造：使用反射工具序列化参数数组
                 StringBuilder paramsSb = new StringBuilder("[");
                 for (int i = 0; i < args.length; i++) {
-                    if (i > 0) paramsSb.append(", ");
+                    if (i > 0) {
+                        paramsSb.append(", ");
+                    }
                     paramsSb.append(ObjectReflectUtil.objectToString(args[i]));
                 }
                 paramsSb.append("]");
@@ -66,9 +70,13 @@ public class LogAspect {
 
     private static Method findMethod(Class<?> clazz, String methodName, Object[] args) {
         for (Method m : clazz.getMethods()) {
-            if (!m.getName().equals(methodName)) continue;
+            if (!m.getName().equals(methodName)) {
+                continue;
+            }
             Class<?>[] paramTypes = m.getParameterTypes();
-            if (paramTypes.length != args.length) continue;
+            if (paramTypes.length != args.length) {
+                continue;
+            }
             boolean match = true;
             for (int i = 0; i < paramTypes.length; i++) {
                 if (args[i] != null && !paramTypes[i].isAssignableFrom(args[i].getClass())) {
@@ -78,7 +86,9 @@ public class LogAspect {
                     }
                 }
             }
-            if (match) return m;
+            if (match) {
+                return m;
+            }
         }
         return null;
     }

@@ -7,6 +7,7 @@ import java.lang.reflect.Modifier;
  * 通用对象反射工具类（纯 JDK 反射）
  * 职责：对象转字符串、属性拷贝、字段判空
  */
+@SuppressWarnings("unused")
 public class ObjectReflectUtil {
 
     // 私有构造，禁止实例化
@@ -18,7 +19,9 @@ public class ObjectReflectUtil {
      * @return 序列化字符串；obj为null返回""
      */
     public static String objectToString(Object obj) {
-        if (obj == null) return "";
+        if (obj == null) {
+            return "";
+        }
         if (obj instanceof String || obj instanceof Number
                 || obj instanceof Boolean || obj.getClass().isEnum()) {
             return obj.toString();
@@ -30,10 +33,14 @@ public class ObjectReflectUtil {
             boolean first = true;
             for (Field field : fields) {
                 // 跳过静态字段
-                if (Modifier.isStatic(field.getModifiers())) continue;
+                if (Modifier.isStatic(field.getModifiers())){
+                    continue;
+                }
                 field.setAccessible(true);
                 Object value = field.get(obj);
-                if (!first) sb.append(", ");
+                if (!first) {
+                    sb.append(", ");
+                }
                 first = false;
                 sb.append(field.getName()).append("=")
                         .append(value == null ? "null" : value.toString());
@@ -50,16 +57,22 @@ public class ObjectReflectUtil {
      * 方法2：通用对象属性拷贝（同名同类型字段自动复制）
      */
     public static <T> T copyProperties(Object source, Class<T> targetCls) {
-        if (source == null || targetCls == null) return null;
+        if (source == null || targetCls == null){
+            return null;
+        }
         try {
             T target = targetCls.getDeclaredConstructor().newInstance();
             Field[] sourceFields = source.getClass().getDeclaredFields();
             Field[] targetFields = targetCls.getDeclaredFields();
             for (Field sf : sourceFields) {
-                if (Modifier.isStatic(sf.getModifiers())) continue;
+                if (Modifier.isStatic(sf.getModifiers())){
+                    continue;
+                }
                 sf.setAccessible(true);
                 for (Field tf : targetFields) {
-                    if (Modifier.isStatic(tf.getModifiers())) continue;
+                    if (Modifier.isStatic(tf.getModifiers())){
+                        continue;
+                    }
                     if (sf.getName().equals(tf.getName())
                             && tf.getType().isAssignableFrom(sf.getType())) {
                         tf.setAccessible(true);
@@ -83,7 +96,9 @@ public class ObjectReflectUtil {
         try {
             Field[] fields = obj.getClass().getDeclaredFields();
             for (Field field : fields) {
-                if (Modifier.isStatic(field.getModifiers())) continue;
+                if (Modifier.isStatic(field.getModifiers())) {
+                    continue;
+                }
                 field.setAccessible(true);
                 if (field.get(obj) != null) {
                     return false;

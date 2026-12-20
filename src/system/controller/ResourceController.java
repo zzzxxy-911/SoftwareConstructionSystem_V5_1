@@ -15,7 +15,8 @@ public class ResourceController {
 
     public Result<Void> handleAddResource(String name, String type, String location, String desc) {
         String currentUser = System.getProperty("currentUser", "未登录");
-        return LogAspect.invoke(resourceService, "addResource", currentUser, name, type, location, desc);
+        return LogAspect.invoke(resourceService, "addResource",
+                currentUser, name, type, location, desc);
     }
 
     public Result<List<CampusResource>> handleDisplayAllResources() {

@@ -11,7 +11,9 @@ import java.util.List;
 public class ReserveController {
     private static final ReserveController INSTANCE = new ReserveController();
     private ReserveController() {}
-    public static ReserveController getInstance() { return INSTANCE; }
+    public static ReserveController getInstance() {
+        return INSTANCE;
+    }
 
     private final ReserveRecordService reserveService = ReserveRecordService.getInstance();
 

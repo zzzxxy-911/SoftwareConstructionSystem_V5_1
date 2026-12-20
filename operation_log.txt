@@ -4,3 +4,4 @@ D0DE3023,未登录,2026-12-19T17:13:12.346,system.service.UserService.executeLog
 606BE12B,未登录,2026-12-19T18:19:21.670,system.service.UserService.executeLogin,用户登录,[zxy, 123456],成功:登录成功！欢迎，zxy,
 552BEA6F,未登录,2026-12-19T22:59:26.280,system.service.UserService.executeLogin,用户登录,[zxy, 123456],Result{success=true, msg=登录成功！欢迎，zxy, data=system.entity.User@5ce65a89},
 825D1B0A,zxy,2026-12-19T22:59:51.111,system.service.ResourceService.addResource,新增校园资源,[room2, 教室, 大堂, 无],Result{success=true, msg=新增成功，ID：84CCB6DF, data=null},
+7C1B13EC,未登录,2026-12-20T14:24:18.745,system.service.UserService.executeLogin,用户登录,[zxy, 123456],Result{success=true, msg=登录成功！欢迎，zxy, data=system.entity.User@5ce65a89},

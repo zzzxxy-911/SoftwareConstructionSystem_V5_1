@@ -29,7 +29,7 @@ public class UserService {
     }
 
     @OperationLog("用户注册")
-    public Result<Void> executeRegister(String username, String password, String role) {
+    public void executeRegister(String username, String password, String role) {
         if (username == null || username.trim().isEmpty()){
             throw new ParamEmptyException("账号不能为空！");
         }
@@ -40,6 +40,5 @@ public class UserService {
             throw new UserExistsException("账号已存在！");
         }
         userDao.saveUser(new User(username, password, role));
-        return Result.success("注册成功！请登录。");
     }
 }
