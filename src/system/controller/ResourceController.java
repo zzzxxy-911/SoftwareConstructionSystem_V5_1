@@ -9,7 +9,9 @@ import java.util.List;
 public class ResourceController {
     private static final ResourceController INSTANCE = new ResourceController();
     private ResourceController() {}
-    public static ResourceController getInstance() { return INSTANCE; }
+    public static ResourceController getInstance() {
+        return INSTANCE;
+    }
 
     private final ResourceService resourceService = ResourceService.getInstance();
 

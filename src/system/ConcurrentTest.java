@@ -29,7 +29,8 @@ public class ConcurrentTest {
         }
 
         // 2. 新增一个测试资源，获取其 ID
-        Result<Void> addRes = resourceService.addResource("并发测试资源", "教室", "测试楼", "测试用");
+        Result<Void> addRes = resourceService.addResource("并发测试资源",
+                "教室", "测试楼", "测试用");
         List<CampusResource> resources = resourceService.displayAllResources().getData();
         String resourceId = resources.get(resources.size() - 1).getId();
         System.out.println("测试资源ID：" + resourceId + " | 新增结果：" + addRes.getMsg());
@@ -40,7 +41,8 @@ public class ConcurrentTest {
         CountDownLatch endLatch = new CountDownLatch(threadCount);
         ExecutorService pool = Executors.newFixedThreadPool(threadCount);
 
-        LocalDateTime start = LocalDateTime.now().plusDays(1).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime start = LocalDateTime.now().plusDays(1).withHour(10).
+                withMinute(0).withSecond(0).withNano(0);
         LocalDateTime end = start.plusHours(2);
 
         for (int i = 0; i < threadCount; i++) {

@@ -7,7 +7,7 @@ import java.util.*;
 public class ResourceFileUtil {
     private static final String PATH = "resource.txt";
 
-    public static List<CampusResource> loadResources() {
+    public static synchronized List<CampusResource> loadResources() {
         List<CampusResource> list = new ArrayList<>();
         File f = new File(PATH);
         if (!f.exists()){
@@ -22,19 +22,18 @@ public class ResourceFileUtil {
                 }
             }
         } catch (Exception e) {
-            System.out.println(e.getMessage());
-        }
+            System.out.println("读取资源失败:" + e.getMessage()); }
         return list;
     }
 
-    public static void saveResources(List<CampusResource> list) {
+    public static synchronized void saveResources(List<CampusResource> list) {
         try (BufferedWriter w = new BufferedWriter(new FileWriter(PATH, false))) {
             for (CampusResource r : list) {
                 w.write(r.getId() + "," + r.getName() + "," + r.getType() + "," + r.getStatus() + ","
                         + r.getLocation() + "," + (r.getDescription() == null ? "" : r.getDescription()) + "\n");
             }
         } catch (Exception e) {
-            System.out.println(e.getMessage());
+            System.out.println("保存资源失败:" + e.getMessage());
         }
     }
 }

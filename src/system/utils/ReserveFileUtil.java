@@ -9,7 +9,7 @@ import java.util.*;
 public class ReserveFileUtil {
     private static final String PATH = "reserve.txt";
 
-    public static List<ReserveRecord> loadReserves() {
+    public static synchronized List<ReserveRecord> loadReserves() {
         List<ReserveRecord> list = new ArrayList<>();
         File f = new File(PATH);
         if (!f.exists()) {
@@ -39,7 +39,7 @@ public class ReserveFileUtil {
         return list;
     }
 
-    public static void saveReserves(List<ReserveRecord> list) {
+    public static synchronized void saveReserves(List<ReserveRecord> list) {
         try (BufferedWriter w = new BufferedWriter(new FileWriter(PATH, false))) {
             for (ReserveRecord r : list) {
                 String remark = r.getRemark() == null ? "" : r.getRemark();

@@ -13,7 +13,7 @@ import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 
 /**
- * 预约业务逻辑类（V5.0 线程池异步统计 + 并发加锁）
+ * 预约业务逻辑类（V5.1 并发安全 + 线程池异步统计）
  */
 @SuppressWarnings("unused")
 public class ReserveRecordService {
@@ -27,10 +27,10 @@ public class ReserveRecordService {
     private final ReserveRecordDao reserveDao = DaoFactory.getReserveRecordDao();
     private final ResourceDao resourceDao = DaoFactory.getResourceDao();
 
-    // 并发锁对象：保证预约、审核、取消操作线程安全
+    // 并发安全锁：保护内存/文件共享数据的读写
     private final Object dataLock = new Object();
 
-    // ================= 原有业务（加锁保证并发安全） =================
+    // ================= 核心业务（同步执行 + 加锁） =================
 
     @OperationLog("提交预约申请")
     public Result<Void> submitReserve(String resourceId, String username,
@@ -45,7 +45,7 @@ public class ReserveRecordService {
             if (start.isAfter(end)) {
                 throw new BusinessException("开始时间不能晚于结束时间！");
             }
-            if (end.isBefore(LocalDateTime.now())){
+            if (end.isBefore(LocalDateTime.now())) {
                 throw new BusinessException("结束时间不能早于当前时间！");
             }
 
@@ -54,25 +54,26 @@ public class ReserveRecordService {
                     .filter(r -> r.getResourceId().equals(resourceId))
                     .filter(r -> r.getStatus() == ReserveStatus.PASS)
                     .anyMatch(r -> start.isBefore(r.getReserveEndTime()) && r.getReserveStartTime().isBefore(end));
-            if (conflict) {
+            if (conflict){
                 throw new BusinessException("预约失败：该时间段已被占用！");
             }
 
             String recordId = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-            records.add(new ReserveRecord(recordId, resourceId, username,
-                    LocalDateTime.now(), start, end, ReserveStatus.PENDING, remark));
+            records.add(new ReserveRecord(recordId, resourceId, username, LocalDateTime.now(), start, end, ReserveStatus.PENDING, remark));
             reserveDao.saveAllReserves(records);
             return Result.success("预约申请已提交！单号：" + recordId);
         }
     }
 
     public Result<List<ReserveRecord>> getMyReserves(String username) {
-        List<ReserveRecord> list = reserveDao.findAllReserves().stream()
-                .filter(r -> r.getApplicantUsername().equals(username)).collect(Collectors.toList());
-        if (list.isEmpty()) {
-            return Result.fail("暂无预约记录。");
+        synchronized (dataLock) {
+            List<ReserveRecord> list = reserveDao.findAllReserves().stream()
+                    .filter(r -> r.getApplicantUsername().equals(username)).collect(Collectors.toList());
+            if (list.isEmpty()) {
+                return Result.fail("暂无预约记录。");
+            }
+            return Result.success("查询成功", list);
         }
-        return Result.success("查询成功", list);
     }
 
     @OperationLog("取消预约")
@@ -87,7 +88,7 @@ public class ReserveRecordService {
             if (record.getStatus() == ReserveStatus.CANCEL){
                 throw new BusinessException("该预约已取消，请勿重复操作！");
             }
-            if (record.getStatus() == ReserveStatus.REJECT) {
+            if (record.getStatus() == ReserveStatus.REJECT){
                 throw new BusinessException("已驳回的预约不可取消！");
             }
             if (record.getStatus() != ReserveStatus.PENDING && record.getStatus() != ReserveStatus.PASS) {
@@ -131,85 +132,39 @@ public class ReserveRecordService {
     }
 
     public Result<List<ReserveRecord>> getAllReserves() {
-        List<ReserveRecord> list = reserveDao.findAllReserves();
-        if (list.isEmpty()) {
-            return Result.fail("系统暂无预约记录。");
+        synchronized (dataLock) {
+            List<ReserveRecord> list = reserveDao.findAllReserves();
+            if (list.isEmpty()){
+                return Result.fail("系统暂无预约记录。");
+            }
+            return Result.success("查询成功", list);
         }
-        return Result.success("查询成功", list);
     }
 
     public Result<List<ReserveRecord>> searchReserves(String username, String status) {
-        List<ReserveRecord> list = reserveDao.findAllReserves().stream()
-                .filter(r -> username.trim().isEmpty() || r.getApplicantUsername().contains(username))
-                .filter(r -> status.trim().isEmpty() || r.getStatus().name().equals(status))
-                .collect(Collectors.toList());
-        if (list.isEmpty()){
-            return Result.fail("未找到匹配的预约记录。");
+        synchronized (dataLock) {
+            List<ReserveRecord> list = reserveDao.findAllReserves().stream()
+                    .filter(r -> username.trim().isEmpty() || r.getApplicantUsername().contains(username))
+                    .filter(r -> status.trim().isEmpty() || r.getStatus().name().equals(status))
+                    .collect(Collectors.toList());
+            if (list.isEmpty()){
+                return Result.fail("未找到匹配的预约记录。");
+            }
+            return Result.success("查询成功", list);
         }
-        return Result.success("查询成功", list);
     }
 
-    // ================= V5.0 异步统计（线程池执行） =================
+    // ================= V5.1 异步统计（线程池执行） =================
 
-    /**
-     * 异步统计1：按资源分组统计
-     */
     public Result<List<ResourceStatDTO>> calculateResourceStats() {
         try {
-            Future<Result<List<ResourceStatDTO>>> future = ThreadPoolUtil.submitTask(() -> {
-                List<ReserveRecord> records = reserveDao.findAllReserves();
-                if (records.isEmpty()) {
-                    return Result.fail("暂无预约数据可供统计。");
-                }
-                List<CampusResource> resources = resourceDao.findAllResources();
-                Map<String, List<ReserveRecord>> groupMap = records.stream()
-                        .collect(Collectors.groupingBy(ReserveRecord::getResourceId));
-                List<ResourceStatDTO> statList = groupMap.entrySet().stream()
-                        .map(entry -> {
-                            String rid = entry.getKey();
-                            List<ReserveRecord> list = entry.getValue();
-                            long total = list.size();
-                            long pass = list.stream().filter(r -> r.getStatus() == ReserveStatus.PASS).count();
-                            long reject = list.stream().filter(r -> r.getStatus() == ReserveStatus.REJECT).count();
-                            long cancel = list.stream().filter(r -> r.getStatus() == ReserveStatus.CANCEL).count();
-                            double rate = total == 0 ? 0 : (double) pass / total;
-                            String resName = resources.stream().filter(r -> r.getId().equals(rid))
-                                    .findFirst().map(CampusResource::getName).orElse("资源已删除");
-                            return new ResourceStatDTO(rid, resName, total, pass, reject, cancel, rate);
-                        })
-                        .sorted(Comparator.comparingLong(ResourceStatDTO::getPassCount).reversed())
-                        .collect(Collectors.toList());
-                return Result.success("资源统计成功", statList);
-            });
+            Future<Result<List<ResourceStatDTO>>> future = ThreadPoolUtil.submitTask(this::calculateResourceStatsSync);
             return future.get();
         } catch (Exception e) {
             return Result.fail("异步统计异常：" + e.getMessage());
         }
     }
 
-    /**
-     * 异步统计2：热门资源 TOP N
-     */
-    public Result<List<ResourceStatDTO>> rankPopularResources(int topN) {
-        try {
-            Future<Result<List<ResourceStatDTO>>> future = ThreadPoolUtil.submitTask(() -> {
-                Result<List<ResourceStatDTO>> allStats = calculateResourceStatsSync();
-                if (!allStats.isSuccess()) {
-                    return allStats;
-                }
-                List<ResourceStatDTO> ranked = allStats.getData().stream()
-                        .sorted(Comparator.comparingLong(ResourceStatDTO::getPassCount).reversed())
-                        .limit(Math.max(topN, 1))
-                        .collect(Collectors.toList());
-                return Result.success("TOP " + topN + " 热度排行查询成功", ranked);
-            });
-            return future.get();
-        } catch (Exception e) {
-            return Result.fail("异步排行异常：" + e.getMessage());
-        }
-    }
-
-    /** 内部同步统计方法，供异步任务内部调用，避免二次线程池嵌套 */
     private Result<List<ResourceStatDTO>> calculateResourceStatsSync() {
         List<ReserveRecord> records = reserveDao.findAllReserves();
         if (records.isEmpty()) {
@@ -236,9 +191,25 @@ public class ReserveRecordService {
         return Result.success("资源统计成功", statList);
     }
 
-    /**
-     * 异步统计3：按用户分组统计
-     */
+    public Result<List<ResourceStatDTO>> rankPopularResources(int topN) {
+        try {
+            Future<Result<List<ResourceStatDTO>>> future = ThreadPoolUtil.submitTask(() -> {
+                Result<List<ResourceStatDTO>> allStats = calculateResourceStatsSync();
+                if (!allStats.isSuccess()) {
+                    return allStats;
+                }
+                List<ResourceStatDTO> ranked = allStats.getData().stream()
+                        .sorted(Comparator.comparingLong(ResourceStatDTO::getPassCount).reversed())
+                        .limit(Math.max(topN, 1))
+                        .collect(Collectors.toList());
+                return Result.success("TOP " + topN + " 热度排行查询成功", ranked);
+            });
+            return future.get();
+        } catch (Exception e) {
+            return Result.fail("异步排行异常：" + e.getMessage());
+        }
+    }
+
     public Result<List<String>> calculateUserStats() {
         try {
             Future<Result<List<String>>> future = ThreadPoolUtil.submitTask(() -> {
@@ -266,9 +237,6 @@ public class ReserveRecordService {
         }
     }
 
-    /**
-     * 异步统计4：全局状态汇总
-     */
     public Result<String> calculateGlobalStatusStats() {
         try {
             Future<Result<String>> future = ThreadPoolUtil.submitTask(() -> {

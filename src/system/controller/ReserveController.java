@@ -33,7 +33,8 @@ public class ReserveController {
 
     public Result<Void> handleAuditReserve(String recordId, boolean isPass, String rejectReason) {
         String currentUser = System.getProperty("currentUser", "未登录");
-        return LogAspect.invoke(reserveService, "auditReserve", currentUser, recordId, isPass, rejectReason);
+        return LogAspect.invoke(reserveService, "auditReserve",
+                currentUser, recordId, isPass, rejectReason);
     }
 
     public Result<List<ReserveRecord>> handleGetAllReserves() {

@@ -16,13 +16,12 @@ public class OperationLogDao {
 
     private static final String FILE_PATH = "operation_log.txt";
     private final List<OperationLogRecord> memoryList = new ArrayList<>();
+    private final Object fileLock = new Object();
 
     public synchronized void loadLogs() {
         memoryList.clear();
         File f = new File(FILE_PATH);
-        if (!f.exists()){
-            return;
-        }
+        if (!f.exists()) return;
         try (BufferedReader r = new BufferedReader(new FileReader(f))) {
             String line;
             while ((line = r.readLine()) != null) {
@@ -33,30 +32,23 @@ public class OperationLogDao {
                     ));
                 }
             }
-        } catch (Exception e) {
-            System.out.println("加载日志失败：" + e.getMessage());
-        }
+        } catch (Exception e) { System.out.println("加载日志失败：" + e.getMessage()); }
     }
 
-    /**
-     * V5.0 改造：内存同步添加，文件写入异步执行
-     */
+    /** 异步追加日志（文件写加锁防错乱覆盖） */
     public void appendLog(OperationLogRecord record) {
         synchronized (memoryList) {
             memoryList.add(record);
         }
-        // 异步写文件，不阻塞主流程
         ThreadPoolUtil.executeTask(() -> {
-            synchronized (OperationLogDao.class) {
+            synchronized (fileLock) {
                 try (BufferedWriter w = new BufferedWriter(new FileWriter(FILE_PATH, true))) {
                     w.write(record.getLogId() + "," + record.getUsername() + ","
                             + record.getOperateTime() + "," + record.getMethodFullName() + ","
                             + record.getOperationDesc() + "," + record.getParams() + ","
                             + record.getResultInfo() + "," + record.getExceptionMsg());
                     w.newLine();
-                } catch (IOException e) {
-                    System.out.println("异步写入日志失败：" + e.getMessage());
-                }
+                } catch (IOException e) { System.out.println("异步写入日志失败：" + e.getMessage()); }
             }
         });
     }
